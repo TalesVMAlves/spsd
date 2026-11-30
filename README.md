@@ -34,6 +34,13 @@ Para apontar imagens duplicadas (inclusive rotacionadas em 90°/180°/270°) em 
 sem apagar nada: `uv run python scripts/check_duplicatas.py [diretorio]`
 (sem argumento, usa `IMAGES_DIR`, definido no topo do script).
 
+Para validar e padronizar as imagens (descarta arquivos ilegíveis, truncados ou vazios,
+converte tudo para RGB e corrige a orientação EXIF):
+`uv run python scripts/padroniza_imagens.py [diretorio] [--saida DIR] [--relatorio CSV]`.
+Os originais não são alterados: as imagens válidas vão para `data/output/imagens` e
+`data/output/relatorio_imagens.csv` registra formato, modo de cor original, resolução,
+proporção e outliers (miniaturas e proporções extremas) de cada arquivo.
+
 ## Fontes
 
 | fonte | formato | uso |
