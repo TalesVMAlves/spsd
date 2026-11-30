@@ -34,6 +34,26 @@ Para apontar imagens duplicadas (inclusive rotacionadas em 90°/180°/270°) em 
 sem apagar nada: `uv run python scripts/check_duplicatas.py [diretorio]`
 (sem argumento, usa `IMAGES_DIR`, definido no topo do script).
 
+### Imagens e máscaras
+
+Com o `favelas_sao_paulo_2022.gpkg` gerado pelo primeiro notebook, baixe os recortes de
+ortofoto e gere as máscaras:
+
+```bash
+uv run python scripts/coletar.py --assentamentos data/output/favelas_sao_paulo_2022.gpkg
+uv run python scripts/mascaras.py --assentamentos data/output/favelas_sao_paulo_2022.gpkg
+```
+
+- `coletar.py` pede ao WMS do GeoSampa (ortofoto RGB 2020) recortes
+  de 512 px a 0,5 m/px (256 m) numa grade ancorada na origem do EPSG:31983, cobrindo os polígonos
+  com 100 m de folga. Para São Paulo são 6106 recortes, ~3,9 GB e ~4 h com a pausa padrão de 0,5 s.
+  Recortes já em disco são pulados: se houver falhas de conexão no relatório, basta rodar de novo.
+  Para testar, use `--limite N`.
+- Fora da cobertura da ortofoto (borda do município) o servidor devolve branco puro. Esses pixels
+  vão para a máscara interna do GeoTIFF, e o `mascaras.py` registra a fração em `frac_sem_imagem`.
+- `mascaras.py` rasteriza os polígonos na grade de cada recorte e monta a tabela. O rótulo usa a
+  fração de favela no recorte (`--limiar`, padrão 5%).
+
 ## Fontes
 
 | fonte | formato | uso |
@@ -42,6 +62,7 @@ sem apagar nada: `uv run python scripts/check_duplicatas.py [diretorio]`
 | [IBGE – Favelas e Comunidades Urbanas 2022](https://www.ibge.gov.br/geociencias/organizacao-do-territorio/tipologias-do-territorio/15788-favelas-e-comunidades-urbanas.html) | Shapefile em zip | polígonos das favelas (rótulo e máscaras) |
 | [IBGE – Agregados por setores censitários](https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/) | CSV em zip | demografia, cor ou raça, alfabetização, renda, domicílios e entorno |
 | [Prefeitura de São Paulo – GeoSampa](https://geosampa.prefeitura.sp.gov.br/) | GeoJSON via serviço [WFS](https://wfs.geosampa.prefeitura.sp.gov.br/geoserver/geoportal/wfs?service=WFS&request=GetCapabilities) | 96 distritos municipais |
+| [Prefeitura de São Paulo – GeoSampa](https://geosampa.prefeitura.sp.gov.br/) | GeoTIFF via serviço WMS | recortes de ortofoto 2020 (0,5 m/px) |
 
 O significado dos códigos das variáveis (`V01006`, `v0001`...) vem dos dicionários do IBGE,
 publicados nas mesmas pastas do FTP, e está anotado nos comentários do notebook.
@@ -56,6 +77,15 @@ publicados nas mesmas pastas do FTP, e está anotado nos comentários do noteboo
 | `setores_sao_paulo_2022_tratado.csv` | base pronta para o modelo: identificação, `split`, rótulo e features normalizadas |
 | `setores_sao_paulo_2022_excluidos.csv` | setores fora do modelo, com o motivo em `exclusion_reason` |
 | `setores_sao_paulo_2022_tratamento.json` | parâmetros da normalização, distritos de cada conjunto e contagens |
+| `imagens/<tile_id>.tif` | recorte RGB 512×512 de ortofoto, com máscara interna marcando o que está fora da cobertura |
+| `mascaras/<tile_id>_mask.tif` | 1 banda `uint8`: 0 fora de favela, 1 favela |
+| `recortes.csv` | uma linha por recorte: limites, `frac_positiva`, `rotulo` (`assentamento`/`ambiguo`/`controle`), `frac_sem_imagem`, nomes das favelas e `bloco` de 2 km para o split |
+| `recortes.gpkg` | a mesma tabela, com o quadrado de cada recorte como geometria |
+
+Imagem e máscara compartilham o `tile_id` (`sp-<coluna>-<linha>`) e a mesma georreferência
+(EPSG:31983), então se sobrepõem pixel a pixel. Na coleta de São Paulo saíram 3049 `assentamento`, 1110 `ambiguo` e 1947 `controle`. 280 recortes
+têm mais de 10% sem imagem, quase todos na borda do município: filtre com `frac_sem_imagem <= 0.1`
+antes de treinar, senão o branco entra como exemplo de “não favela”.
 
 ## Tratamento para o modelo
 
