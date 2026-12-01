@@ -105,14 +105,19 @@ def coletar(
     gsd: float,
     pausa: float,
 ) -> tuple[list[Path], int]:
-    """Baixa o que ainda não existe; devolve (arquivos escritos, falhas)."""
+    """Baixa o que ainda não existe; devolve (arquivos escritos, falhas).
+
+    Também pula os recortes que o detecta_manchas.py moveu para a pasta de
+    descartados, para eles não voltarem a cada coleta.
+    """
     sessao = requests.Session()
     sessao.headers["User-Agent"] = "coleta academica de ortofotos publicas"
+    descartadas = pasta.parent / "descartadas"
 
     escritos, falhas = [], 0
     for i, (tile_id, celula) in enumerate(grade, start=1):
         destino = pasta / f"{tile_id}.tif"
-        if destino.exists():
+        if destino.exists() or (descartadas / destino.name).exists():
             continue
         arr = pedir_recorte(sessao, celula.bounds, px)
         if arr is None:
