@@ -78,11 +78,16 @@ def salvar(arr: np.ndarray, limites: tuple, gsd: float, destino: Path) -> None:
     as tres camadas RGB). Isso vai para a máscara interna do GeoTIFF em vez de um valor de
     nodata: nodata vale por camada, e 0 ou 255 numa camada só são pixels legítimos
     (sombra, telhado claro).
+
+    Grava primeiro em um arquivo .part e só renomeia no final: se a coleta for
+    interrompida no meio, não fica um .tif pela metade que seria pulado nas
+    próximas execuções.
     """
     minx, _, _, maxy = limites
     sem_imagem = (arr == 255).all(axis=0)
+    temporario = destino.with_suffix(".tif.part")
     with rasterio.open(
-        destino, "w", driver="GTiff",
+        temporario, "w", driver="GTiff",
         height=arr.shape[1], width=arr.shape[2], count=arr.shape[0],
         dtype=arr.dtype, crs=CRS, transform=from_origin(minx, maxy, gsd, gsd),
         compress="deflate", tiled=True,
@@ -90,6 +95,7 @@ def salvar(arr: np.ndarray, limites: tuple, gsd: float, destino: Path) -> None:
         saida.write(arr)
         if sem_imagem.any():
             saida.write_mask(np.where(sem_imagem, 0, 255).astype("uint8"))
+    temporario.replace(destino)
 
 
 def coletar(
