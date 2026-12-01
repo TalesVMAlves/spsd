@@ -53,6 +53,21 @@ uv run python scripts/mascaras.py --assentamentos data/output/favelas_sao_paulo_
   vão para a máscara interna do GeoTIFF, e o `mascaras.py` registra a fração em `frac_sem_imagem`.
 - `mascaras.py` rasteriza os polígonos na grade de cada recorte e monta a tabela. O rótulo usa a
   fração de favela no recorte (`--limiar`, padrão 5%).
+- `uv run python scripts/valida_recortes.py` confere, sem alterar nada, se cada recorte abre
+  inteiro, tem 512×512 px, 3 bandas `uint8`, EPSG:31983 e está na posição da grade que o nome
+  indica. Se `data/output/mascaras` existir, confere também se cada imagem tem a sua máscara (e
+  vice-versa), com a mesma grade e só valores 0 e 1. Lista os problemas e termina com código 1
+  se encontrar algum. Pode rodar logo depois do `coletar.py`, antes das máscaras existirem.
+- `uv run python scripts/detecta_manchas.py` lista os recortes com manchas brancas e a
+  porcentagem da imagem que elas cobrem, da mais manchada para a menos. Essas manchas são
+  áreas fora da cobertura da ortofoto, que o servidor devolve em branco (geralmente na divisa
+  do município). Conta como mancha uma região contínua de pixels quase brancos (as três
+  bandas ≥ `--limiar`, padrão 245) com pelo menos `--area-minima` da imagem (padrão 1%), para
+  não confundir com telhados e ruas claras. Os recortes com `--limite` (padrão 70%) ou mais
+  são marcados; com `--remover`, eles e as suas máscaras são movidos para
+  `data/output/descartadas/`, e o `coletar.py` não os baixa de novo. Rode antes do
+  `mascaras.py`, ou rode o `mascaras.py` de novo depois, para o `recortes.csv` não listar
+  recortes descartados.
 
 ## Fontes
 
